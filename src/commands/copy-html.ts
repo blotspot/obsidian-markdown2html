@@ -11,12 +11,6 @@ export default class CopyHtml extends AbstractCopyCommand {
   constructor(plugin: Markdown2Html) {
     super(plugin);
     this.copyComponent.load();
-    plugin.registerMarkdownPostProcessor(
-      async (el, ctx) => this.processRenderSegment(),
-      Number.MAX_SAFE_INTEGER
-      /* using a high order number to make sure this renderer goes last at every step
-         (thus ensuring that any other plugin does their rendering first) */
-    );
   }
 
   /** triggers the render of the markdown note or selection. */
