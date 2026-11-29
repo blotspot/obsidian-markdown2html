@@ -100,7 +100,6 @@ export default class CopyHtml extends AbstractCopyCommand {
    * @param settings the settings of the plugin
    */
   private async cleanHtml() {
-    if (this.plugin.settings.removeFrontmatter) this.removeFrontmatter();
     if (this.plugin.settings.cleanup) {
       if (this.plugin.settings.removeCopyCodeButton) this.removeCopyCodeButton();
       if (this.plugin.settings.removeAttributes) this.removeAttributes();
@@ -110,12 +109,6 @@ export default class CopyHtml extends AbstractCopyCommand {
 
     const html = removeEmptyLines(this.htmlRoot.innerHTML);
     return html;
-  }
-
-  /** Remove frontmatter header */
-  private removeFrontmatter() {
-    const frontmatterNodes = this.htmlRoot.querySelectorAll(".frontmatter, .frontmatter-container");
-    frontmatterNodes.forEach(node => node.remove());
   }
 
   /** remove all child nodes that don't have any content (removes empty paragraphs left by comments) */

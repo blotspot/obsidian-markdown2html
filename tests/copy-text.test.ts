@@ -33,28 +33,6 @@ beforeEach(() => {
 });
 
 describe("CopyPlainText", () => {
-  it("strips frontmatter, trims the text, and reports success", async () => {
-    const writeText = mockClipboard(async () => undefined);
-    const command = new CopyPlainText(makePlugin());
-
-    await command.startCopy(Promise.resolve("---\ntitle: Note\n---\n\n body text  "));
-    await vi.waitFor(() => expect(command.inProgress).toBe(false));
-
-    expect(writeText).toHaveBeenCalledWith("body text");
-    const noticeMock = Notice as typeof Notice & { messages: Array<{ message: string; timeout: number }> };
-    expect(noticeMock.messages).toContainEqual({ message: "Text copied to the clipboard", timeout: 3500 });
-  });
-
-  it("preserves frontmatter when removal is disabled", async () => {
-    const writeText = mockClipboard(async () => undefined);
-    const command = new CopyPlainText(makePlugin(false));
-    const content = "---\ntitle: Note\n---\nbody text";
-
-    await command.startCopy(Promise.resolve(content));
-    await vi.waitFor(() => expect(command.inProgress).toBe(false));
-
-    expect(writeText).toHaveBeenCalledWith(content);
-  });
 
   it("reports empty content without writing to the clipboard", async () => {
     const writeText = mockClipboard(async () => undefined);

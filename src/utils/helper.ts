@@ -36,18 +36,19 @@ export const getContent = async (plugin: Markdown2Html, contentProvider: Editor 
     contentPromise = plugin.app.vault.read(contentProvider);
   }
   return contentPromise
-    .then(content => {
-      Log.d(`Content length: ${content.length} characters`);
-      const fmtInfo = getFrontMatterInfo(content);
-      return (
-        plugin.settings.removeFrontmatter && fmtInfo.exists ? content.slice(fmtInfo.contentStart) : content
-      ).trim();
-    })
+    .then(content => trimContent(content, plugin.settings.removeFrontmatter))
     .catch(e => {
       Log.e("Error while reading content", e);
       throw e;
     });
 };
+
+function trimContent(content: string, removeFrontmatter: boolean): string {
+  const fmtInfo = removeFrontmatter ? getFrontMatterInfo(content) : { exists: false, contentStart: 0 };
+  return (
+    fmtInfo.exists ? content.slice(fmtInfo.contentStart) : content
+  ).trim();
+}
 
 export const isHtmlRenderAllowed = (extension?: string): boolean => {
   // disable html copy for canvas files

@@ -47,9 +47,6 @@ export default class CopyPlainText extends AbstractCopyCommand {
   }
 
   private cleanText() {
-    if (this.plugin.settings.removeFrontmatter) {
-      this.content = this.content?.replace(/^---\s*[\s\S]*?\s*---/g, "");
-    }
     this.content = this.content?.trim();
   }
 }
