@@ -1,33 +1,22 @@
 import beautify from "js-beautify";
 import { App, arrayBufferToBase64, Component, FileSystemAdapter, MarkdownRenderer, Notice, Platform, TFile } from "obsidian";
 import { Markdown2HtmlSettings } from "settings";
-import CopyInProgressModal from "ui/copy-modal";
 import { isEmpty, Log, removeEmptyLines } from "utils/helper";
+import { AbstractCopyCommand } from "./copy-command";
 
-export interface CopyCommand {
-  startCopy(content: Promise<string>): Promise<void>;
-  copyToClipboard(settings: Markdown2HtmlSettings): Promise<void>;
-  inProgress: boolean;
-}
-
-export default class CopyHtml implements CopyCommand {
-  protected app: App;
-  protected modal: CopyInProgressModal;
-
+export default class CopyHtml extends AbstractCopyCommand {
   protected htmlRoot: HTMLDivElement = window.createDiv();
   private copyComponent = new Component();
-  private _inProgress: boolean = false;
 
   constructor(app: App) {
-    this.app = app;
-    this.modal = new CopyInProgressModal(app);
+    super(app);
     this.copyComponent.load();
   }
 
   /** triggers the render of the markdown note or selection. */
   async startCopy(content: Promise<string>): Promise<void> {
     try {
-      this.init();
+      super.init();
       const path = this.app.workspace.activeEditor?.file?.path ?? "";
       void MarkdownRenderer.render(this.app, await content, this.htmlRoot, path, this.copyComponent);
     } catch (e) {
@@ -76,21 +65,9 @@ export default class CopyHtml implements CopyCommand {
     }
   }
 
-  get inProgress(): boolean {
-    return this._inProgress;
-  }
-
-  private init() {
-    Log.d("Starting copy process...");
-    this._inProgress = true;
-    this.modal.open();
-  }
-
   protected finish() {
-    this._inProgress = false;
     this.htmlRoot.empty();
-    this.modal.close();
-    Log.d("Copy process finished.");
+    super.finish();
   }
 
   /**
@@ -112,7 +89,7 @@ export default class CopyHtml implements CopyCommand {
   }
 
   /** Remove frontmatter header */
-  protected removeFrontmatter(settings: Markdown2HtmlSettings) {
+  private removeFrontmatter(settings: Markdown2HtmlSettings) {
     if (settings.removeFrontmatter) {
       const frontmatterNodes = this.htmlRoot.querySelectorAll(".frontmatter, .frontmatter-container");
       frontmatterNodes.forEach(node => node.remove());

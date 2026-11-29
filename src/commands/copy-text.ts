@@ -1,32 +1,54 @@
-import { App, htmlToMarkdown, Notice } from "obsidian";
+import { App, Notice } from "obsidian";
 import { Markdown2HtmlSettings } from "settings";
 import { Log } from "utils/helper";
-import CopyHtml from "./copy-html";
+import { AbstractCopyCommand } from "./copy-command";
 
-export default class CopyPlainText extends CopyHtml {
+export default class CopyPlainText extends AbstractCopyCommand {
+
+  private content?: string;
 
   constructor(app: App) {
     super(app)
   }
 
+  async startCopy(content: Promise<string>): Promise<void> {
+    try {
+      super.init();
+      this.content = await content;
+    } catch (e) {
+      Log.e("Error while fetching text", e);
+      new Notice("Error while fetching text", 3500);
+      this.finish();
+    }
+  }
+
   /**
-   * Cleans up the rendered HTML and stores it in the system clipboard.
-   * Executes after a short delay to make sure all steps of the rendering are done.
-   * Each time the method is called within the delay, the timer resets.
+   * Cleans up the markdown text and stores it in the system clipboard.
    */
   async copyToClipboard(settings: Markdown2HtmlSettings) {
     if (this.inProgress) {
-      Log.d("Data collection finished, converting to text...");
-      this.removeFrontmatter(settings);
-      const data = htmlToMarkdown(this.htmlRoot.innerHTML);
+      this.cleanText(settings);
       Log.d("Copying text to clipboard...");
-      navigator.clipboard.writeText(data)
-        .then(() => new Notice("Text copied to the clipboard", 3500))
-        .catch(e => {
-          Log.e("Error while copying text to the clipboard", e);
-          new Notice("Couldn't copy text to the clipboard", 3500);
-        })
-        .finally(() => this.finish());
+      if (this.content) {
+        navigator.clipboard.writeText(this.content)
+          .then(() => new Notice("Text copied to the clipboard", 3500))
+          .catch(e => {
+            Log.e("Error while copying text to the clipboard", e);
+            new Notice("Couldn't copy text to the clipboard", 3500);
+          })
+          .finally(() => this.finish());
+      } else {
+        Log.d("No text to copy to the clipboard");
+        new Notice("No text to copy to the clipboard", 3500);
+        this.finish();
+      }
     }
+  }
+
+  private cleanText(settings: Markdown2HtmlSettings) {
+    if (settings.removeFrontmatter) {
+      this.content = this.content?.replace(/^---\s*[\s\S]*?\s*---/g, "");
+    }
+    this.content = this.content?.trim();
   }
 }

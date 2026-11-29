@@ -1,4 +1,5 @@
-import CopyHtml, { CopyCommand } from "commands/copy-html";
+import { CopyCommand } from "commands/copy-command";
+import CopyHtml from "commands/copy-html";
 import CopyPlainText from "commands/copy-text";
 import { addIcon, debounce, Editor, getFrontMatterInfo, MarkdownView, Menu, Plugin, removeIcon, TFile } from "obsidian";
 import { Markdown2HtmlSettings as ContentCopySettings, Markdown2HtmlSettingsTab } from "settings";
@@ -84,9 +85,12 @@ export default class Markdown2Html extends Plugin {
       return !!extension && !["canvas", "base"].contains(extension);
     };
 
-    const startCopy = (command: CopyCommand, content: Promise<string>) => {
+    const copy = (command: CopyCommand, content: Promise<string>) => {
       activeCommand = command;
       void activeCommand.startCopy(content);
+      if (activeCommand instanceof CopyPlainText) {
+        activeCommand.copyToClipboard(settingsTab.settings);
+      }
     }
 
     // register copy commands
@@ -98,7 +102,7 @@ export default class Markdown2Html extends Plugin {
         const contentProvider = getContentProvider();
         if (!!contentProvider && isHtmlRenderAllowed(this.app.workspace.activeEditor?.file?.extension)) {
           if (!checking) {
-            startCopy(copyAsHtmlCommand, getContent(contentProvider));
+            copy(copyAsHtmlCommand, getContent(contentProvider));
           }
           return true;
         }
@@ -113,7 +117,7 @@ export default class Markdown2Html extends Plugin {
         const contentProvider = getContentProvider();
         if (contentProvider) {
           if (!checking) {
-            startCopy(copyAsTextCommand, getContent(contentProvider));
+            copy(copyAsTextCommand, getContent(contentProvider));
           }
           return true;
         }
@@ -138,7 +142,7 @@ export default class Markdown2Html extends Plugin {
           item
             .setTitle(MD2HTML_ACTION_TEXT)
             .setIcon(NOTE2HTML_ICON)
-            .onClick(() => startCopy(copyAsHtmlCommand, getContent(contentProvider)));
+            .onClick(() => copy(copyAsHtmlCommand, getContent(contentProvider)));
         });
       }
       // add text copy item
@@ -146,7 +150,7 @@ export default class Markdown2Html extends Plugin {
         item
           .setTitle(NOTE2TXT_ACTION_TEXT)
           .setIcon(NOTE2TXT_ICON)
-          .onClick(() => startCopy(copyAsTextCommand, getContent(contentProvider)));
+          .onClick(() => copy(copyAsTextCommand, getContent(contentProvider)));
       });
       menu.addSeparator();
     };
