@@ -1,3 +1,6 @@
+import { CopyCommand } from "commands/copy-command";
+import { App, Editor, getFrontMatterInfo, MarkdownView, TFile } from "obsidian";
+import Markdown2Html from "plugin";
 import { APP_NAME } from "./constants";
 
 export function removeEmptyLines(text: string): string {
@@ -6,6 +9,53 @@ export function removeEmptyLines(text: string): string {
 
 export function isEmpty(text: string): boolean {
   return removeEmptyLines(text).length === 0;
+}
+
+// callback function to get the content provider (editor or file)
+export const getContentProvider = (app: App): Editor | TFile | null => {
+  const view = app.workspace.getActiveViewOfType(MarkdownView);
+  if (view != null) {
+    return view.editor;
+  }
+  const file = app.workspace.activeEditor?.file;
+  if (file != null) {
+    return file;
+  }
+  return null;
+};
+
+export const getContent = async (plugin: Markdown2Html, contentProvider: Editor | TFile): Promise<string> => {
+  let contentPromise: Promise<string>;
+  if (contentProvider instanceof Editor) {
+    Log.d("Reading content from editor selection or full note");
+    contentPromise = Promise.resolve(
+      contentProvider.somethingSelected() ? contentProvider.getSelection() : contentProvider.getValue()
+    );
+  } else {
+    Log.d(`Reading content of file: ${contentProvider.path}`);
+    contentPromise = plugin.app.vault.read(contentProvider);
+  }
+  return contentPromise
+    .then(content => {
+      Log.d(`Content length: ${content.length} characters`);
+      const fmtInfo = getFrontMatterInfo(content);
+      return (
+        plugin.settings.removeFrontmatter && fmtInfo.exists ? content.slice(fmtInfo.contentStart) : content
+      ).trim();
+    })
+    .catch(e => {
+      Log.e("Error while reading content", e);
+      throw e;
+    });
+};
+
+export const isHtmlRenderAllowed = (extension?: string): boolean => {
+  // disable html copy for canvas files
+  return !!extension && !["canvas", "base"].contains(extension);
+};
+
+export const copy = (command: CopyCommand, content: Promise<string>) => {
+  void command.startCopy(content);
 }
 
 export class Log {

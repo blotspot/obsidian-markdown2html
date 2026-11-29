@@ -1,5 +1,5 @@
-import { debounce, ExtraButtonComponent, PluginSettingTab, SettingDefinitionItem, SettingDefinitionRender, TextComponent } from "obsidian";
-import Markdown2Html from "plugin";
+import { ExtraButtonComponent, PluginSettingTab, SettingDefinitionItem, SettingDefinitionRender, TextComponent } from "obsidian";
+import type Markdown2Html from "plugin";
 import { NOTE2HTML_ICON } from "utils/constants";
 import { Log } from "utils/helper";
 
@@ -29,7 +29,7 @@ export const DEFAULT_SETTINGS: Markdown2HtmlSettings = {
   removeClasses: true,
 };
 
-const cloneDefaults = (): Markdown2HtmlSettings => ({
+export const createDefaultSettings = (): Markdown2HtmlSettings => ({
   ...DEFAULT_SETTINGS,
   attributeList: [...DEFAULT_SETTINGS.attributeList],
   classList: [...DEFAULT_SETTINGS.classList],
@@ -37,7 +37,6 @@ const cloneDefaults = (): Markdown2HtmlSettings => ({
 
 export class Markdown2HtmlSettingsTab extends PluginSettingTab {
   private plugin: Markdown2Html;
-  private data: Markdown2HtmlSettings = cloneDefaults();
 
   public icon = NOTE2HTML_ICON;
 
@@ -46,34 +45,11 @@ export class Markdown2HtmlSettingsTab extends PluginSettingTab {
     this.plugin = plugin;
   }
 
-  get settings(): Markdown2HtmlSettings {
-    return this.data;
-  }
-
-  /**
-   * Load settings on start-up.
-   */
-  async loadSettings() {
-    const loaded = (await this.plugin.loadData()) as Partial<Markdown2HtmlSettings> | null;
-    this.data = Object.assign(cloneDefaults(), loaded);
-    Log.devMode = this.data.devMode;
-  }
-
-  /**
-   * save current settings
-   */
-  private save = debounce(
-    async () => {
-      await this.plugin.saveData(this.data);
-    },
-    250,
-    true
-  );
-
   getSettingDefinitions(): SettingDefinitionItem[] {
-    const cleanupEnabled = () => this.data.cleanup;
-    const removeAttributesEnabled = () => this.data.cleanup && this.data.removeAttributes;
-    const removeClassesEnabled = () => this.data.cleanup && this.data.removeAttributes && this.data.removeClasses;
+    const cleanupEnabled = () => this.plugin.settings.cleanup;
+    const removeAttributesEnabled = () => this.plugin.settings.cleanup && this.plugin.settings.removeAttributes;
+    const removeClassesEnabled = () =>
+      this.plugin.settings.cleanup && this.plugin.settings.removeAttributes && this.plugin.settings.removeClasses;
 
     return [
       {
@@ -118,7 +94,7 @@ export class Markdown2HtmlSettingsTab extends PluginSettingTab {
             name: "Attributes to keep",
             desc: "Add attribute name(s) you want to keep when rendering markdown to HTML.",
             addTooltip: "Add attribute to keep",
-            getList: () => this.data.attributeList,
+            getList: () => this.plugin.settings.attributeList,
             visible: removeAttributesEnabled,
           }),
           {
@@ -131,8 +107,8 @@ export class Markdown2HtmlSettingsTab extends PluginSettingTab {
                   .setTooltip("Reset attributes to default")
                   .setDestructive()
                   .onClick(() => {
-                    this.data.attributeList = [...DEFAULT_SETTINGS.attributeList];
-                    this.save();
+                    this.plugin.settings.attributeList = [...DEFAULT_SETTINGS.attributeList];
+                    void this.plugin.saveSettings();
                     this.update();
                   })
               );
@@ -150,7 +126,7 @@ export class Markdown2HtmlSettingsTab extends PluginSettingTab {
             name: "Classes to keep",
             desc: "When you don't have the attribute 'class' in the above list, the cleanup will remove all classes from elements. In case you want to keep specific classes, you can add exceptions here.",
             addTooltip: "Add class to keep",
-            getList: () => this.data.classList,
+            getList: () => this.plugin.settings.classList,
             visible: removeClassesEnabled,
           }),
         ],
@@ -164,25 +140,19 @@ export class Markdown2HtmlSettingsTab extends PluginSettingTab {
           {
             name: "Enable debug logs",
             desc: "Enable debug logs in the developer tools.",
-            control: { type: "toggle", key: "devMode" },
+            render: setting => {
+              setting.addToggle(toggle =>
+                toggle.setValue(this.plugin.settings.devMode).onChange(async value => {
+                  this.plugin.settings.devMode = value;
+                  Log.devMode = value;
+                  await this.plugin.saveSettings();
+                })
+              );
+            },
           },
         ],
       },
     ];
-  }
-
-  getControlValue(key: string): unknown {
-    return (this.data as unknown as Record<string, unknown>)[key];
-  }
-
-  setControlValue(key: string, value: unknown): void {
-    Object.assign(this.data, { [key]: value });
-
-    if (key === "devMode") Log.devMode = value as boolean;
-    this.save();
-
-    // `visible`-Prädikate neu auswerten (ohne Re-Render)
-    if (["cleanup", "removeAttributes", "removeClasses"].contains(key)) this.refreshDomState();
   }
 
   private chipListDefinition(opts: {
@@ -213,7 +183,7 @@ export class Markdown2HtmlSettingsTab extends PluginSettingTab {
                 const list = getList();
                 const i = list.indexOf(value);
                 if (i >= 0) list.splice(i, 1);
-                this.save();
+                void this.plugin.saveSettings();
                 renderChips();
               });
           }
@@ -225,7 +195,7 @@ export class Markdown2HtmlSettingsTab extends PluginSettingTab {
           const added = [...new Set(parseListInput(input.getValue()))].filter(v => !list.includes(v));
           if (added.length > 0) {
             list.push(...added);
-            this.save();
+            void this.plugin.saveSettings();
             input.setValue("");
             renderChips();
           }

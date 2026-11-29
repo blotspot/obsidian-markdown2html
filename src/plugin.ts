@@ -1,9 +1,9 @@
-import { CopyCommand } from "commands/copy-command";
 import CopyHtml from "commands/copy-html";
 import CopyPlainText from "commands/copy-text";
-import { addIcon, debounce, Editor, getFrontMatterInfo, MarkdownView, Menu, Plugin, removeIcon, TFile } from "obsidian";
-import { Markdown2HtmlSettings as ContentCopySettings, Markdown2HtmlSettingsTab } from "settings";
-import { Log } from "utils/helper";
+import { addIcon, Editor, Menu, Plugin, removeIcon, TFile } from "obsidian";
+import type { Markdown2HtmlSettings as ContentCopySettings } from "settings";
+import { createDefaultSettings, Markdown2HtmlSettingsTab } from "settings";
+import { copy, getContent, getContentProvider, isHtmlRenderAllowed, Log } from "utils/helper";
 import {
   NOTE2CLIP_ACTION_TEXT as MD2HTML_ACTION_TEXT,
   NOTE2HTML_ICON,
@@ -12,8 +12,12 @@ import {
 } from "./utils/constants";
 
 export default class Markdown2Html extends Plugin {
+  settings!: ContentCopySettings;
 
   async onload() {
+    await this.loadSettings();
+    Log.devMode = this.settings.devMode;
+
     // add custom icon
     addIcon(
       NOTE2HTML_ICON,
@@ -33,76 +37,21 @@ export default class Markdown2Html extends Plugin {
 			</g>`
     );
 
-    // init settings
-    const settingsTab = new Markdown2HtmlSettingsTab(this);
-    await settingsTab.loadSettings();
-    this.addSettingTab(settingsTab);
+    this.addSettingTab(new Markdown2HtmlSettingsTab(this));
 
-    const copyAsHtmlCommand = new CopyHtml(this.app);
-    const copyAsTextCommand = new CopyPlainText(this.app);
-    let activeCommand: CopyCommand;
+    const copyAsHtmlCommand = new CopyHtml(this);
+    const copyAsTextCommand = new CopyPlainText(this);
 
-    // callback function to get the content provider (editor or file)
-    const getContentProvider = (): Editor | TFile | null => {
-      const view = this.app.workspace.getActiveViewOfType(MarkdownView);
-      if (view != null) {
-        return view.editor;
-      }
-      const file = this.app.workspace.activeEditor?.file;
-      if (file != null) {
-        return file;
-      }
-      return null;
-    };
-
-    const getContent = async (contentProvider: Editor | TFile): Promise<string> => {
-      let contentPromise: Promise<string>;
-      if (contentProvider instanceof Editor) {
-        Log.d("Reading content from editor selection or full note");
-        contentPromise = Promise.resolve(
-          contentProvider.somethingSelected() ? contentProvider.getSelection() : contentProvider.getValue()
-        );
-      } else {
-        Log.d(`Reading content of file: ${contentProvider.path}`);
-        contentPromise = this.app.vault.read(contentProvider);
-      }
-      return contentPromise
-        .then(content => {
-          Log.d(`Content length: ${content.length} characters`);
-          const fmtInfo = getFrontMatterInfo(content);
-          return (
-            settingsTab.settings.removeFrontmatter && fmtInfo.exists ? content.slice(fmtInfo.contentStart) : content
-          ).trim();
-        })
-        .catch(e => {
-          Log.e("Error while reading content", e);
-          throw e;
-        });
-    };
-
-    const isHtmlRenderAllowed = (extension?: string): boolean => {
-      // disable html copy for canvas files
-      return !!extension && !["canvas", "base"].contains(extension);
-    };
-
-    const copy = (command: CopyCommand, content: Promise<string>) => {
-      activeCommand = command;
-      void activeCommand.startCopy(content);
-      if (activeCommand instanceof CopyPlainText) {
-        activeCommand.copyToClipboard(settingsTab.settings);
-      }
-    }
-
-    // register copy commands
+    // add copy commands
     this.addCommand({
       id: "html",
       icon: NOTE2HTML_ICON,
       name: MD2HTML_ACTION_TEXT,
       checkCallback: (checking: boolean) => {
-        const contentProvider = getContentProvider();
+        const contentProvider = getContentProvider(this.app);
         if (!!contentProvider && isHtmlRenderAllowed(this.app.workspace.activeEditor?.file?.extension)) {
           if (!checking) {
-            copy(copyAsHtmlCommand, getContent(contentProvider));
+            copy(copyAsHtmlCommand, getContent(this, contentProvider));
           }
           return true;
         }
@@ -114,10 +63,10 @@ export default class Markdown2Html extends Plugin {
       icon: NOTE2TXT_ICON,
       name: NOTE2TXT_ACTION_TEXT,
       checkCallback: (checking: boolean) => {
-        const contentProvider = getContentProvider();
+        const contentProvider = getContentProvider(this.app);
         if (contentProvider) {
           if (!checking) {
-            copy(copyAsTextCommand, getContent(contentProvider));
+            copy(copyAsTextCommand, getContent(this, contentProvider));
           }
           return true;
         }
@@ -127,39 +76,39 @@ export default class Markdown2Html extends Plugin {
 
     // add ribon action
     this.addRibbonIcon(NOTE2HTML_ICON, MD2HTML_ACTION_TEXT, () => {
-      const contentProvider = getContentProvider();
-      if (contentProvider !== null && isHtmlRenderAllowed(this.app.workspace.activeEditor?.file?.extension)) {
-        void copyAsHtmlCommand.startCopy(getContent(contentProvider));
+      const contentProvider = getContentProvider(this.app);
+      if (!!contentProvider && isHtmlRenderAllowed(this.app.workspace.activeEditor?.file?.extension)) {
+        copy(copyAsHtmlCommand, getContent(this, contentProvider));
       }
     });
 
-    // register context menu events
+    // context menu entries for file and editor
     const addMenuItems = (menu: Menu, contentProvider: Editor | TFile, extension?: string) => {
       menu.addSeparator();
-      // add html copy item
+      // html copy menu item
       if (isHtmlRenderAllowed(extension)) {
         menu.addItem(item => {
           item
             .setTitle(MD2HTML_ACTION_TEXT)
             .setIcon(NOTE2HTML_ICON)
-            .onClick(() => copy(copyAsHtmlCommand, getContent(contentProvider)));
+            .onClick(() => copy(copyAsHtmlCommand, getContent(this, contentProvider)));
         });
       }
-      // add text copy item
+      // text copy menu item
       menu.addItem(item => {
         item
           .setTitle(NOTE2TXT_ACTION_TEXT)
           .setIcon(NOTE2TXT_ICON)
-          .onClick(() => copy(copyAsTextCommand, getContent(contentProvider)));
+          .onClick(() => copy(copyAsTextCommand, getContent(this, contentProvider)));
       });
       menu.addSeparator();
     };
 
-    // editor menu
+    // add editor menu entries
     this.registerEvent(
       this.app.workspace.on("editor-menu", (menu, editor, view) => addMenuItems(menu, editor, view.file?.extension))
     );
-    // file menu
+    // add file menu entries
     this.registerEvent(
       this.app.workspace.on("file-menu", (menu, file) => {
         if (file instanceof TFile) {
@@ -167,32 +116,27 @@ export default class Markdown2Html extends Plugin {
         }
       })
     );
-    const delayedCopyToClipboard = debounce(
-      async (settings: ContentCopySettings) => activeCommand?.copyToClipboard(settings),
-      250 /* wait delay until copy to clipboard happens */,
-      true /* reset delay if method is called before timer finishes */
-    );
 
-    // register post processor to monitor markdown render progress
-    this.registerMarkdownPostProcessor(async (el, ctx) => {
-      // INFO:
-      //  We can't unregister the post processor, and all postprocessors are called every time a render is triggered.
-      //  To test if the render was triggered by our copy process, we check if our copy process is in progress.
-      if (activeCommand?.inProgress) {
-        Log.d("HTML rendering segment finished...");
-        // Gets called after every segment (can be multiple for renders with plugins like Dataview).
-        //  Since it has a debounce delay that will reset after every call,
-        //  this function will execute effectively only once after all rendering actions are fully done
-        void delayedCopyToClipboard(settingsTab.settings);
-      }
-    }, Number.MAX_SAFE_INTEGER
-      /* using a high order number to make sure this renderer goes last at every step */
-      //  (thus ensuring that any other plugin does their rendering first)
+    // register post processor to monitor markdown render progress for the html copy
+    this.registerMarkdownPostProcessor(
+      async (el, ctx) => copyAsHtmlCommand.processRenderSegment(),
+      Number.MAX_SAFE_INTEGER
+      /* using a high order number to make sure this renderer goes last at every step
+         (thus ensuring that any other plugin does their rendering first) */
     );
   }
 
   onunload() {
     removeIcon(NOTE2HTML_ICON);
     removeIcon(NOTE2TXT_ICON);
+  }
+
+  async loadSettings() {
+    const loaded = (await this.loadData()) as Partial<ContentCopySettings> | null;
+    this.settings = Object.assign(createDefaultSettings(), loaded ?? {});
+  }
+
+  async saveSettings() {
+    await this.saveData(this.settings);
   }
 }

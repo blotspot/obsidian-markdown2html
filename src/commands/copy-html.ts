@@ -1,6 +1,6 @@
 import beautify from "js-beautify";
-import { App, arrayBufferToBase64, Component, FileSystemAdapter, MarkdownRenderer, Notice, Platform, TFile } from "obsidian";
-import { Markdown2HtmlSettings } from "settings";
+import { arrayBufferToBase64, Component, debounce, FileSystemAdapter, MarkdownRenderer, Notice, Platform, TFile } from "obsidian";
+import Markdown2Html from "plugin";
 import { isEmpty, Log, removeEmptyLines } from "utils/helper";
 import { AbstractCopyCommand } from "./copy-command";
 
@@ -8,17 +8,23 @@ export default class CopyHtml extends AbstractCopyCommand {
   protected htmlRoot: HTMLDivElement = window.createDiv();
   private copyComponent = new Component();
 
-  constructor(app: App) {
-    super(app);
+  constructor(plugin: Markdown2Html) {
+    super(plugin);
     this.copyComponent.load();
+    plugin.registerMarkdownPostProcessor(
+      async (el, ctx) => this.processRenderSegment(),
+      Number.MAX_SAFE_INTEGER
+      /* using a high order number to make sure this renderer goes last at every step
+         (thus ensuring that any other plugin does their rendering first) */
+    );
   }
 
   /** triggers the render of the markdown note or selection. */
   async startCopy(content: Promise<string>): Promise<void> {
     try {
       super.init();
-      const path = this.app.workspace.activeEditor?.file?.path ?? "";
-      void MarkdownRenderer.render(this.app, await content, this.htmlRoot, path, this.copyComponent);
+      const path = this.plugin.app.workspace.activeEditor?.file?.path ?? "";
+      void MarkdownRenderer.render(this.plugin.app, await content, this.htmlRoot, path, this.copyComponent);
     } catch (e) {
       Log.e("Error while rendering HTML", e);
       new Notice("Error while rendering HTML", 3500);
@@ -26,23 +32,15 @@ export default class CopyHtml extends AbstractCopyCommand {
     }
   }
 
-  private prettyPrint(data: string, ops: { indent_size: number }): string {
-    return beautify.html(data, {
-      indent_size: ops.indent_size,
-      indent_inner_html: true,
-      end_with_newline: false,
-    });
-  }
-
   /**
    * Cleans up the rendered HTML and stores it in the system clipboard.
    * Executes after a short delay to make sure all steps of the rendering are done.
    * Each time the method is called within the delay, the timer resets.
    */
-  async copyToClipboard(settings: Markdown2HtmlSettings): Promise<void> {
+  async copyToClipboard(): Promise<void> {
     if (this.inProgress) {
       Log.d("Rendering finished, cleaning HTML...");
-      const data = this.prettyPrint(await this.cleanHtml(settings), { indent_size: 2 });
+      const data = this.prettyPrint(await this.cleanHtml(), { indent_size: 2 });
       Log.d("Copying HTML to clipboard...");
       let clipboardWrite: Promise<void>;
       if (Platform.isDesktopApp) {
@@ -65,9 +63,41 @@ export default class CopyHtml extends AbstractCopyCommand {
     }
   }
 
+  /**
+   * Intended to be used in obsidian's markdown post-processor.
+   * 
+   * Checks if the html copy has been triggered by a command and only then calls [[copyToClipboard]].
+   * Call is delayed and delay will reset each time this function is called.
+   */
+  processRenderSegment() {
+    if (this.inProgress) {
+      Log.d("HTML rendering segment finished...");
+      void this.delayedCopyToClipboard();
+    }
+  }
+
   protected finish() {
     this.htmlRoot.empty();
     super.finish();
+  }
+
+  /**
+   * Gets called after every segment (can be multiple for renders with plugins like Dataview).
+   * Since it has a debounce delay that will reset after every call,
+   * this function will execute effectively only once after all rendering actions are fully done.
+   */
+  private delayedCopyToClipboard = debounce(
+    async () => this.copyToClipboard(),
+    250 /* wait delay until copy to clipboard happens */,
+    true /* reset delay if method is called before timer finishes */
+  );
+
+  private prettyPrint(data: string, ops: { indent_size: number }): string {
+    return beautify.html(data, {
+      indent_size: ops.indent_size,
+      indent_inner_html: true,
+      end_with_newline: false,
+    });
   }
 
   /**
@@ -75,46 +105,41 @@ export default class CopyHtml extends AbstractCopyCommand {
    *
    * @param settings the settings of the plugin
    */
-  private async cleanHtml(settings: Markdown2HtmlSettings) {
-    this.removeFrontmatter(settings);
-    if (settings.cleanup) {
-      this.removeCopyCodeButton(settings);
-      if (settings.removeAttributes) this.removeAttributes(settings);
-      this.removeEmptyContainer(settings);
+  private async cleanHtml() {
+    if (this.plugin.settings.removeFrontmatter) this.removeFrontmatter();
+    if (this.plugin.settings.cleanup) {
+      if (this.plugin.settings.removeCopyCodeButton) this.removeCopyCodeButton();
+      if (this.plugin.settings.removeAttributes) this.removeAttributes();
+      if (this.plugin.settings.removeEmptyContainer) this.removeEmptyContainer();
     }
-    await this.convertImages(settings.relativeImagePath);
+    await this.convertImages(this.plugin.settings.relativeImagePath);
 
     const html = removeEmptyLines(this.htmlRoot.innerHTML);
     return html;
   }
 
   /** Remove frontmatter header */
-  private removeFrontmatter(settings: Markdown2HtmlSettings) {
-    if (settings.removeFrontmatter) {
-      const frontmatterNodes = this.htmlRoot.querySelectorAll(".frontmatter, .frontmatter-container");
-      frontmatterNodes.forEach(node => node.remove());
-    }
+  private removeFrontmatter() {
+    const frontmatterNodes = this.htmlRoot.querySelectorAll(".frontmatter, .frontmatter-container");
+    frontmatterNodes.forEach(node => node.remove());
   }
 
   /** remove all child nodes that don't have any content (removes empty paragraphs left by comments) */
-  private removeEmptyContainer(settings: Markdown2HtmlSettings) {
-    if (settings.removeEmptyContainer) {
-      this.htmlRoot.querySelectorAll("p, div").forEach(node => {
-        if (isEmpty(node.innerHTML)) {
-          node.remove();
-        }
-      });
-    }
+  private removeEmptyContainer() {
+    this.htmlRoot.querySelectorAll("p, div").forEach(node => {
+      if (isEmpty(node.innerHTML)) {
+        node.remove();
+      }
+    });
+
   }
 
-  private removeCopyCodeButton(settings: Markdown2HtmlSettings) {
-    if (settings.removeCopyCodeButton) {
-      this.htmlRoot.querySelectorAll("button.copy-code-button").forEach(node => node.remove());
-    }
+  private removeCopyCodeButton() {
+    this.htmlRoot.querySelectorAll("button.copy-code-button").forEach(node => node.remove());
   }
 
   /** Remove all irrelevant attributes of elements */
-  private removeAttributes(settings: Markdown2HtmlSettings) {
+  private removeAttributes() {
     const elements = this.htmlRoot.querySelectorAll<HTMLElement>("*");
 
     elements.forEach(element => {
@@ -123,7 +148,7 @@ export default class CopyHtml extends AbstractCopyCommand {
         return;
       }
       const attributesToRemove: string[] = [];
-      const classesToKeep: string[] = Object.assign([], settings.removeClasses ? settings.classList : element.classList)
+      const classesToKeep: string[] = Object.assign([], this.plugin.settings.removeClasses ? this.plugin.settings.classList : element.classList)
         .filter(cls => element.classList.contains(cls));
 
       const attributes = element.attributes;
@@ -133,7 +158,7 @@ export default class CopyHtml extends AbstractCopyCommand {
           continue;
         }
         const attrName = attribute.name.toLowerCase();
-        if (!settings.attributeList.contains(attrName)) {
+        if (!this.plugin.settings.attributeList.contains(attrName)) {
           attributesToRemove.push(attrName);
         }
       }
@@ -163,13 +188,13 @@ export default class CopyHtml extends AbstractCopyCommand {
     }
 
     try {
-      const adapter = this.app.vault.adapter;
+      const adapter = this.plugin.app.vault.adapter;
       if (adapter instanceof FileSystemAdapter) {
         const basePath = adapter.getBasePath();
         const basePathStart = src.indexOf(basePath);
         const localPath = decodeURI(src.slice(basePathStart + basePath.length, src.lastIndexOf("?"))).replace(/^\/+/, "");
         Log.d(`localPath: ${localPath}\nbasePath: ${basePath}\nsrc: ${src}`);
-        const file = this.app.vault.getFileByPath(localPath);
+        const file = this.plugin.app.vault.getFileByPath(localPath);
         if (!file) {
           throw new Error(`File not found in vault: ${localPath}`);
         }

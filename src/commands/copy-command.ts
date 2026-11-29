@@ -1,28 +1,24 @@
-import { App } from "obsidian";
-import { Markdown2HtmlSettings } from "settings";
+import Markdown2Html from "plugin";
 import CopyInProgressModal from "ui/copy-modal";
 import { Log } from "utils/helper";
 
 export interface CopyCommand {
   startCopy(content: Promise<string>): Promise<void>;
-  copyToClipboard(settings: Markdown2HtmlSettings): Promise<void>;
   inProgress: boolean;
 }
 
 export abstract class AbstractCopyCommand implements CopyCommand {
-  protected app: App;
+  protected plugin: Markdown2Html;
   protected modal: CopyInProgressModal;
 
   private _inProgress: boolean = false;
 
-  constructor(app: App) {
-    this.app = app;
-    this.modal = new CopyInProgressModal(app);
+  constructor(plugin: Markdown2Html) {
+    this.plugin = plugin;
+    this.modal = new CopyInProgressModal(plugin.app);
   }
 
   abstract startCopy(content: Promise<string>): Promise<void>;
-
-  abstract copyToClipboard(settings: Markdown2HtmlSettings): Promise<void>;
 
   get inProgress(): boolean {
     return this._inProgress;
