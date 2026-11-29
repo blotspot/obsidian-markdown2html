@@ -7,6 +7,8 @@
   "scripts": {
     "dev": "node esbuild.config.mjs",
     "build": "tsc -noEmit -skipLibCheck && node esbuild.config.mjs production",
+    "test": "vitest run",
+    "test:watch": "vitest",
     "version": "node version-bump.mjs && git add manifest.json versions.json",
     "lint": "npx eslint ."
   },
@@ -19,17 +21,20 @@
   "license": "GPL-3.0-only",
   "devDependencies": {
     "@eslint/js": "^9.39.4",
+    "@types/js-beautify": "^1.14.3",
     "@types/node": "^22.15.17",
     "esbuild": "0.25.5",
     "eslint": "^9.39.4",
     "eslint-plugin-obsidianmd": "latest",
     "globals": "^17.6.0",
     "jiti": "^2.6.1",
+    "jsdom": "^29.1.1",
     "obsidian": "latest",
+    "tslib": "2.4.0",
     "typescript": "^5.8.3",
     "typescript-eslint": "^8.59.1",
-    "tslib": "2.4.0",
-    "@types/js-beautify": "^1.14.3"
+    "vite": "^6.4.6",
+    "vitest": "^5.1.2"
   },
   "dependencies": {
     "js-beautify": "^1.15.4"
