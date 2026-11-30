@@ -1,8 +1,8 @@
+import CopyPlainText from "commands/copy-text";
 import { Notice } from "obsidian";
+import type Markdown2Html from "plugin";
+import { createDefaultSettings } from "settings";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import CopyPlainText from "../src/commands/copy-text";
-import type Markdown2Html from "../src/plugin";
-import { createDefaultSettings } from "../src/settings";
 
 vi.mock("ui/copy-modal", () => ({
   default: class {

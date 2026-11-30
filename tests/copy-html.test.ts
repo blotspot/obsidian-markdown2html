@@ -1,5 +1,3 @@
-import { Notice, Platform, TFile } from "obsidian";
-import { beforeEach, describe, expect, it, vi } from "vitest";
 import CopyHtml, {
   getMimeType,
   prettyPrint,
@@ -8,9 +6,12 @@ import CopyHtml, {
   removeCopyCodeButton,
   removeEmptyContainer,
   toBase64,
-} from "../src/commands/copy-html";
-import type Markdown2Html from "../src/plugin";
-import { createDefaultSettings } from "../src/settings";
+} from "commands/copy-html";
+import { Notice, Platform, TFile } from "obsidian";
+import type Markdown2Html from "plugin";
+import { createDefaultSettings } from "settings";
+import { NOTICE_DURATION } from "utils/constants";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./mocks/obsidian";
 
 class ClipboardItemMock {
@@ -128,7 +129,7 @@ describe("CopyHtml", () => {
     expect(command.inProgress).toBe(false);
 
     const noticeMock = Notice as typeof Notice & { messages: Array<{ message: string; timeout: number }> };
-    expect(noticeMock.messages).toContainEqual({ message: "HTML copied to the clipboard", timeout: 3500 });
+    expect(noticeMock.messages).toContainEqual({ message: "HTML copied to the clipboard", timeout: NOTICE_DURATION });
   });
 
   it("uses text-only clipboard access on mobile", async () => {
@@ -163,7 +164,7 @@ describe("CopyHtml", () => {
     await vi.advanceTimersByTimeAsync(275);
 
     const noticeMock = Notice as typeof Notice & { messages: Array<{ message: string; timeout: number }> };
-    expect(noticeMock.messages).toContainEqual({ message: "Couldn't copy HTML to the clipboard", timeout: 3500 });
+    expect(noticeMock.messages).toContainEqual({ message: "Couldn't copy HTML to the clipboard", timeout: NOTICE_DURATION });
     expect(command.inProgress).toBe(false);
   });
 
@@ -181,7 +182,7 @@ describe("CopyHtml", () => {
     await vi.advanceTimersByTimeAsync(275);
 
     const noticeMock = Notice as typeof Notice & { messages: Array<{ message: string; timeout: number }> };
-    expect(noticeMock.messages).toContainEqual({ message: "Error while rendering HTML", timeout: 3500 });
+    expect(noticeMock.messages).toContainEqual({ message: "Error while rendering HTML", timeout: NOTICE_DURATION });
     expect(command.inProgress).toBe(false);
   });
 });

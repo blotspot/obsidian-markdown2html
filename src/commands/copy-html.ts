@@ -1,6 +1,7 @@
 import beautify from "js-beautify";
 import { arrayBufferToBase64, Component, debounce, FileSystemAdapter, MarkdownRenderer, Notice, Platform, TFile } from "obsidian";
 import Markdown2Html from "plugin";
+import { NOTICE_DURATION } from "utils/constants";
 import { isEmpty, Log, removeEmptyLines } from "utils/helper";
 import { AbstractCopyCommand } from "./copy-command";
 
@@ -153,7 +154,7 @@ export default class CopyHtml extends AbstractCopyCommand {
       void MarkdownRenderer.render(this.plugin.app, await content, this.htmlRoot, path, this.copyComponent);
     } catch (e) {
       Log.e("Error while rendering HTML", e);
-      new Notice("Error while rendering HTML", 3500);
+      new Notice("Error while rendering HTML", NOTICE_DURATION);
       this.finish();
     }
   }
@@ -178,15 +179,14 @@ export default class CopyHtml extends AbstractCopyCommand {
       } else {
         clipboardWrite = navigator.clipboard.writeText(data);
       }
-      try {
-        await clipboardWrite;
-        new Notice("HTML copied to the clipboard", 3500);
-      } catch (e) {
-        Log.e("Error while copying HTML to the clipboard", e);
-        new Notice("Couldn't copy HTML to the clipboard", 3500);
-      } finally {
-        this.finish();
-      }
+
+      clipboardWrite
+        .then(() => new Notice("HTML copied to the clipboard", NOTICE_DURATION))
+        .catch(e => {
+          Log.e("Error while copying HTML to the clipboard", e);
+          new Notice("Couldn't copy HTML to the clipboard", NOTICE_DURATION);
+        })
+        .finally(() => this.finish());
     }
   }
 

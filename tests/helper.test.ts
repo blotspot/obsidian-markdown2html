@@ -1,9 +1,9 @@
 import type { App } from "obsidian";
 import { Editor, MarkdownView, TFile } from "obsidian";
+import type Markdown2Html from "plugin";
+import { createDefaultSettings } from "settings";
+import { copy, getContent, getContentProvider, isEmpty, isHtmlRenderAllowed, removeEmptyLines } from "utils/helper";
 import { describe, expect, it, vi } from "vitest";
-import type Markdown2Html from "../src/plugin";
-import { createDefaultSettings } from "../src/settings";
-import { copy, getContent, getContentProvider, isEmpty, isHtmlRenderAllowed, removeEmptyLines } from "../src/utils/helper";
 
 function makePlugin() {
   const read = vi.fn();
