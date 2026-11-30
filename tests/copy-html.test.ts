@@ -48,7 +48,16 @@ describe("CopyHtml helpers", () => {
 
   it("removes empty containers and copy-code buttons", () => {
     const root = document.createElement("div");
-    root.innerHTML = '<div><p>   </p></div><button class="copy-code-button">Copy</button><p>Text</p>';
+    const emptyContainer = document.createElement("div");
+    const emptyParagraph = document.createElement("p");
+    emptyParagraph.textContent = "   ";
+    emptyContainer.append(emptyParagraph);
+    const copyButton = document.createElement("button");
+    copyButton.className = "copy-code-button";
+    copyButton.textContent = "Copy";
+    const textParagraph = document.createElement("p");
+    textParagraph.textContent = "Text";
+    root.append(emptyContainer, copyButton, textParagraph);
 
     removeEmptyContainer(root);
     removeCopyCodeButton(root);
@@ -59,13 +68,22 @@ describe("CopyHtml helpers", () => {
 
   it("keeps allowed attributes", () => {
     const root = document.createElement("div");
-    root.innerHTML = '<p id="one" data-test="remove" class="keep remove-me">Text</p><svg><path id="svg-id"></path></svg>';
+    const paragraph = document.createElement("p");
+    paragraph.setAttribute("id", "one");
+    paragraph.setAttribute("data-test", "remove");
+    paragraph.className = "keep remove-me";
+    paragraph.textContent = "Text";
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("id", "svg-id");
+    svg.append(path);
+    root.append(paragraph, svg);
+
     const settings = createDefaultSettings();
     settings.attributeList = ["id", "class"];
 
     removeAttributes(root, settings.attributeList);
 
-    const paragraph = root.querySelector("p")!;
     expect(paragraph.getAttribute("id")).toBe("one");
     expect(paragraph.getAttribute("data-test")).toBeNull();
     expect(paragraph.className).toBe("keep remove-me");
@@ -74,13 +92,20 @@ describe("CopyHtml helpers", () => {
 
   it("keeps configured classes", () => {
     const root = document.createElement("div");
-    root.innerHTML = '<p class="keep remove-me">Text</p><svg><path id="svg-id"></path></svg>';
+    const paragraph = document.createElement("p");
+    paragraph.className = "keep remove-me";
+    paragraph.textContent = "Text";
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    path.setAttribute("id", "svg-id");
+    svg.append(path);
+    root.append(paragraph, svg);
+
     const settings = createDefaultSettings();
     settings.classList = ["keep"];
 
     removeClasses(root, settings.classList);
 
-    const paragraph = root.querySelector("p")!;
     expect(paragraph.className).toBe("keep");
     expect(root.querySelector("path")?.getAttribute("id")).toBe("svg-id");
   });
@@ -110,7 +135,7 @@ describe("CopyHtml helpers", () => {
 
 describe("CopyHtml", () => {
   it("renders content and writes HTML to the desktop clipboard", async () => {
-    const write = vi.fn().mockResolvedValue(undefined);
+    const write = vi.fn<(items: unknown[]) => Promise<void>>().mockResolvedValue(undefined);
     Object.defineProperty(navigator, "clipboard", {
       configurable: true,
       value: { write },

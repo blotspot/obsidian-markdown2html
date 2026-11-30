@@ -85,7 +85,8 @@ export const Platform = {
 
 export const MarkdownRenderer = {
   render: async (_app: App, content: string, el: HTMLElement, _path: string, _component: Component) => {
-    el.innerHTML = content;
+    const parsed = new DOMParser().parseFromString(content, "text/html");
+    el.replaceChildren(...Array.from(parsed.body.childNodes));
     (_app._testInstance as CopyHtml).processRenderSegment();
   },
 };

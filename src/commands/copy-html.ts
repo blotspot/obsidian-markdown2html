@@ -25,7 +25,7 @@ export function removeCopyCodeButton(root: HTMLElement): void {
   root.querySelectorAll("button.copy-code-button").forEach(node => node.remove());
 }
 
-function isSvg(element: HTMLElement): Boolean {
+function isSvg(element: HTMLElement): boolean {
   return element.closest("svg") !== null;
 }
 
