@@ -26,7 +26,7 @@ export default class CopyPlainText extends AbstractCopyCommand {
   /**
    * Cleans up the markdown text and stores it in the system clipboard.
    */
-  async copyToClipboard() {
+  private async copyToClipboard() {
     if (this.inProgress) {
       this.cleanText();
       Log.d("Copying text to clipboard...");
