@@ -55,9 +55,8 @@ jobs:
               fi
           done
 
-          if [ ${#args[@]} -eq 0 ]; then
-              echo "No non-empty assets to attach; creating draft without assets"
-              gh release create "$tag" --title="Release $tag" --draft
-          else
+          if [ -s main.js ] && [ -s manifest.json ]; then
+              gh release create "$tag" --title="Release $tag" "${args[@]}"
+          else    
               gh release create "$tag" --title="Release $tag" --draft "${args[@]}"
           fi
