@@ -6,12 +6,6 @@ export default defineConfig([
 	globalIgnores(["node_modules", "dist", "main.js", "esbuild.config.mjs", "version-bump.mjs"]),
 	...obsidianmd.configs.recommended,
 	{
-		files: ["**/*.ts"],
-		rules: {
-			"@typescript-eslint/no-unnecessary-type-assertion": "off",
-		}
-	},
-	{
 		languageOptions: {
 			parserOptions: {
 				projectService: {

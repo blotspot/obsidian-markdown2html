@@ -19,7 +19,7 @@ Object.defineProperty(Array.prototype, "contains", {
 });
 
 if (!window.createDiv) {
-  window.createDiv = () => document.createElement("div") as HTMLDivElement;
+  window.createDiv = () => document.createElement("div");
 }
 
 Object.defineProperty(HTMLElement.prototype, "empty", {
