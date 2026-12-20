@@ -20,13 +20,11 @@
   "author": "blotspot",
   "license": "GPL-3.0-only",
   "devDependencies": {
-    "@eslint/js": "^10.0.1",
     "@types/js-beautify": "^1.14.3",
     "@types/node": "^22.15.17",
     "esbuild": "0.25.5",
     "eslint": "^10.17.0",
-    "eslint-plugin-obsidianmd": "latest",
-    "globals": "^17.6.0",
+    "eslint-plugin-obsidianmd": "^0.6.0",
     "jiti": "^2.6.1",
     "jsdom": "^29.1.1",
     "obsidian": "latest",
@@ -37,7 +35,7 @@
     "vitest": "^5.1.2"
   },
   "dependencies": {
-    "js-beautify": "^1.15.4"
+    "js-beautify": "^2.0.3"
   },
   "prettier": {
     "arrowParens": "avoid",
